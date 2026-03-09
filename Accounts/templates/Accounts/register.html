@@ -1,0 +1,107 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Join EduStream - Sign Up</title>
+    <link rel="stylesheet" href="{% static 'Accounts/style.css' %}">
+</head>
+<body>
+    <div class="register-container">
+        <div class="register-card">
+            <h2>Create your account</h2>
+            <p>Start your eLearning journey with EduStream</p>
+            
+            <form id="registerForm" enctype="multipart/form-data" novalidate>
+                <div class="input-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" placeholder="Enter your username" required>
+                </div>
+                <div class="input-group">
+                    <label for="real_name">Full name</label>
+                    <input type="text" id="real_name" name="real_name" placeholder="Enter your full name" required>
+                </div>
+                <div class="input-group">
+                    <label for="email">Email address</label>
+                    <input type="email" id="email" name="email" placeholder="e.g. user@gmail.com" required>
+                    <small style="color:#6b7280;font-size:0.8rem;">Must use @gmail.com, @hotmail.com, or @live.com.my</small>
+                </div>
+                <div class="input-group">
+                    <label for="password">Password</label>
+                    <input type="password" id="password" name="password" placeholder="At least 8 characters" required minlength="8">
+                </div>
+                <div class="input-group">
+                    <label for="password_confirm">Confirm password</label>
+                    <input type="password" id="password_confirm" name="password_confirm" placeholder="Enter the same password again" required minlength="8">
+                </div>
+
+                <div class="input-group">
+                    <label for="role">I want to join as</label>
+                    <select name="role" id="role" required>
+                        <option value="" disabled selected>Select your role</option>
+                        <option value="student">Student</option>
+                        <option value="teacher">Teacher</option>
+                    </select>
+                </div>
+
+                <div class="input-group">
+                    <label for="photo">Profile photo (optional)</label>
+                    <input type="file" name="profile_photo" id="photo" accept="image/*">
+                </div>
+
+                <button type="submit" class="btn-register">Create account</button>
+            </form>
+            <div id="message"></div>
+
+            <p class="auth-switch-text">
+                Already have an account?
+                <a href="{% url 'login_page' %}" class="auth-link">Back to login</a>
+            </p>
+        </div>
+    </div>
+
+    <script>
+        (function() {
+            if (localStorage.getItem('user_token')) {
+                window.location.href = '/accounts/dashboard/';
+                return;
+            }
+        })();
+        document.getElementById('registerForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const msgDiv = document.getElementById('message');
+            const password = document.getElementById('password').value;
+            const passwordConfirm = document.getElementById('password_confirm').value;
+            if (password !== passwordConfirm) {
+                msgDiv.innerHTML = '<p class="msg-error">Passwords do not match. Please enter the same password twice.</p>';
+                return;
+            }
+            if (password.length < 8) {
+                msgDiv.innerHTML = '<p class="msg-error">Password must be at least 8 characters.</p>';
+                return;
+            }
+            const formData = new FormData(e.target);
+            formData.delete('password_confirm');
+            const role = formData.get('role');
+            formData.append('is_student', role === 'student');
+            formData.append('is_teacher', role === 'teacher');
+            formData.delete('role');
+
+            const response = await fetch('/accounts/api/register/', {
+                method: 'POST',
+                body: formData
+            });
+
+            const result = await response.json();
+            if (response.ok) {
+                msgDiv.innerHTML = '<p class="msg-success">Registration successful! Redirecting...</p>';
+                setTimeout(() => window.location.href = '/accounts/login/', 2000);
+            } else {
+                const err = result.email ? result.email[0] : (result.password ? result.password[0] : (result.error || JSON.stringify(result)));
+                msgDiv.innerHTML = '<p class="msg-error">' + err + '</p>';
+            }
+        };
+    </script>
+</body>
+</html>

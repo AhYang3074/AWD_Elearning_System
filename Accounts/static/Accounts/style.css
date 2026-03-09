@@ -1,0 +1,126 @@
+/* Accounts/static/Accounts/style.css */
+body {
+    font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+    background: radial-gradient(circle at top left, #9f7aea 0%, #667eea 35%, #1a202c 100%);
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    margin: 0;
+    color: #1a202c;
+}
+
+.register-container {
+    width: 100%;
+    max-width: 480px;
+    padding: 1.5rem;
+}
+
+.register-card {
+    background: rgba(255, 255, 255, 0.96);
+    padding: 2.5rem 2.75rem;
+    border-radius: 18px;
+    box-shadow: 0 18px 45px rgba(15, 23, 42, 0.35);
+    width: 100%;
+    text-align: left;
+    backdrop-filter: blur(12px);
+}
+
+.register-card h2 {
+    font-size: 1.6rem;
+    font-weight: 600;
+    color: #111827;
+    margin: 0 0 0.35rem;
+}
+
+.register-card p {
+    color: #6b7280;
+    margin: 0 0 1.8rem;
+    font-size: 0.95rem;
+}
+
+.input-group {
+    margin-bottom: 1.15rem;
+    text-align: left;
+}
+
+.input-group label {
+    display: block;
+    margin-bottom: 0.4rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #4b5563;
+}
+
+input,
+select {
+    width: 100%;
+    padding: 0.75rem 0.85rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 9px;
+    box-sizing: border-box;
+    font-size: 0.95rem;
+    background-color: #f9fafb;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
+}
+
+input:focus,
+select:focus {
+    outline: none;
+    border-color: #6366f1;
+    background-color: #ffffff;
+    box-shadow: 0 0 0 1px #6366f1, 0 8px 20px rgba(79, 70, 229, 0.18);
+}
+
+input::placeholder {
+    color: #9ca3af;
+}
+
+.btn-register {
+    width: 100%;
+    padding: 0.95rem;
+    margin-top: 0.4rem;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: #ffffff;
+    border: none;
+    border-radius: 999px;
+    cursor: pointer;
+    font-size: 0.98rem;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+    box-shadow: 0 12px 24px rgba(79, 70, 229, 0.35);
+}
+
+.btn-register:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 16px 32px rgba(79, 70, 229, 0.45);
+    opacity: 0.97;
+}
+
+.btn-register:active {
+    transform: translateY(0);
+    box-shadow: 0 10px 22px rgba(79, 70, 229, 0.35);
+}
+
+#message {
+    margin-top: 1.2rem;
+    font-size: 0.9rem;
+}
+
+.msg-success {
+    color: #059669 !important;
+}
+
+.msg-error {
+    color: #dc2626 !important;
+    font-weight: 500;
+}
+
+/* Ensure all error messages display in red */
+#message .msg-error,
+.msg-error,
+p.msg-error {
+    color: #dc2626 !important;
+}

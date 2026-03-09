@@ -1,0 +1,281 @@
+{% extends 'Accounts/base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Chat - EduStream{% endblock %}
+{% block current_nav %}chat{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'Chat/chat.css' %}">
+{% endblock %}
+
+{% block main_content %}
+<div class="chat-container">
+    <div class="chat-users-list" id="users_list">
+        <div class="chat-search-wrap">
+            <input type="text" id="contact_search" class="chat-search-input" placeholder="Search by name..." autocomplete="off">
+        </div>
+
+        <button type="button" class="contacts-section-toggle" data-target="recent_contacts">
+            <span>Recent</span>
+            <span class="toggle-icon">–</span>
+        </button>
+        <div id="recent_contacts" class="contacts-group"></div>
+
+        <button type="button" class="contacts-section-toggle" data-target="teachers_contacts">
+            <span>Teachers</span>
+            <span class="toggle-icon">–</span>
+        </button>
+        <div id="teachers_contacts" class="contacts-group"></div>
+
+        <button type="button" class="contacts-section-toggle" data-target="students_contacts">
+            <span>Students</span>
+            <span class="toggle-icon">–</span>
+        </button>
+        <div id="students_contacts" class="contacts-group"></div>
+
+        <p id="contacts_empty" class="contacts-empty hidden">No other users yet.</p>
+    </div>
+
+    <div class="chat-window">
+        <div id="chat_header" class="chat-header">
+            Select a contact to start chatting
+        </div>
+        <div class="messages-display" id="msg_display"></div>
+        <form class="message-input-area" id="chat_form">
+            <input type="text" id="msg_input" placeholder="Type your message..." required>
+            <button type="submit" class="btn-chat-send">Send</button>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    (function() {
+        const token = window.userToken || localStorage.getItem('user_token');
+        if (!token) {
+            window.location.href = '/accounts/login/';
+            return;
+        }
+        let currentReceiverId = null;
+        let currentReceiverName = '';
+        let contactsData = { students: [], teachers: [] };
+        let myUserId = parseInt(localStorage.getItem('user_id'), 10);
+        let chatSocket = null;
+
+        document.querySelectorAll('.nav-item--active').forEach(el => el.classList.remove('nav-item--active'));
+        const chatNav = document.querySelector('.nav-item[data-nav="chat"]');
+        if (chatNav) chatNav.classList.add('nav-item--active');
+
+        function getMyUserId(cb) {
+            if (myUserId) { cb(myUserId); return; }
+            fetch('/accounts/api/profile/', { headers: { 'Authorization': 'Token ' + token } })
+                .then(r => r.json())
+                .then(data => { myUserId = data.id; localStorage.setItem('user_id', myUserId); cb(myUserId); })
+                .catch(() => cb(null));
+        }
+
+        async function loadContacts() {
+            const res = await fetch('/chat/api/contacts/', {
+                headers: { 'Authorization': 'Token ' + token }
+            });
+            if (!res.ok) return;
+            contactsData = await res.json();
+            renderContacts();
+        }
+
+        function renderContacts(filter) {
+            const q = (filter || '').trim().toLowerCase();
+            const recentEl = document.getElementById('recent_contacts');
+            const studentsEl = document.getElementById('students_contacts');
+            const teachersEl = document.getElementById('teachers_contacts');
+            const emptyEl = document.getElementById('contacts_empty');
+            recentEl.innerHTML = '';
+            studentsEl.innerHTML = '';
+            teachersEl.innerHTML = '';
+
+            function match(u) {
+                if (!q) return true;
+                return (u.real_name || '').toLowerCase().indexOf(q) >= 0 ||
+                       (u.username || '').toLowerCase().indexOf(q) >= 0;
+            }
+
+            const allContacts = []
+                .concat(contactsData.students.map(function(u) { return Object.assign({ role: 'student' }, u); }))
+                .concat(contactsData.teachers.map(function(u) { return Object.assign({ role: 'teacher' }, u); }));
+
+            const recentContacts = allContacts
+                .filter(function(u) { return u.last_message_at; })
+                .sort(function(a, b) {
+                    return new Date(b.last_message_at) - new Date(a.last_message_at);
+                });
+
+            let total = 0;
+            function addContact(u, parentEl) {
+                total++;
+                const unread = u.unread_count || 0;
+                const badgeHtml = unread > 0 ? '<span class="contact-unread-badge">' + (unread > 99 ? '99+' : unread) + '</span>' : '';
+                const role = u.role || '';
+                let roleHtml = '';
+                if (role === 'teacher') roleHtml = '<span class="contact-role contact-role-teacher">Teacher</span>';
+                if (role === 'student') roleHtml = '<span class="contact-role contact-role-student">Student</span>';
+                const div = document.createElement('div');
+                div.className = 'user-item';
+                div.dataset.userId = u.id;
+                div.dataset.userName = u.real_name || u.username || 'User';
+                div.innerHTML = '<span class="user-item-name">' + escapeHtml(u.real_name || u.username) + roleHtml + badgeHtml + '</span><p class="user-item-hint">Click to chat</p>';
+                div.onclick = () => selectUser(u.id, u.real_name || u.username || 'User');
+                parentEl.appendChild(div);
+            }
+
+            recentContacts.filter(match).forEach(function(u) { addContact(u, recentEl); });
+            contactsData.teachers.filter(match).forEach(function(u) { u.role = 'teacher'; addContact(u, teachersEl); });
+            contactsData.students.filter(match).forEach(function(u) { u.role = 'student'; addContact(u, studentsEl); });
+
+            emptyEl.classList.toggle('hidden', total > 0);
+        }
+
+        function escapeHtml(s) {
+            const d = document.createElement('div');
+            d.textContent = s || '';
+            return d.innerHTML;
+        }
+
+        document.getElementById('contact_search').addEventListener('input', function() {
+            renderContacts(this.value);
+        });
+
+        // 折叠 / 展开分组
+        document.querySelectorAll('.contacts-section-toggle').forEach(function(btn) {
+            btn.addEventListener('click', function() {
+                const targetId = this.getAttribute('data-target');
+                const target = document.getElementById(targetId);
+                if (!target) return;
+                const collapsed = target.classList.toggle('collapsed');
+                this.classList.toggle('collapsed', collapsed);
+                const icon = this.querySelector('.toggle-icon');
+                if (icon) icon.textContent = collapsed ? '+' : '–';
+            });
+        });
+
+        function closeSocket() {
+            if (chatSocket) {
+                chatSocket.close();
+                chatSocket = null;
+            }
+        }
+
+        function selectUser(userId, userName) {
+            currentReceiverId = userId;
+            currentReceiverName = userName;
+            document.getElementById('chat_header').textContent = 'Chatting with ' + userName;
+            document.querySelectorAll('.user-item').forEach(el => {
+                el.classList.toggle('active', parseInt(el.dataset.userId, 10) === userId);
+            });
+            // Load existing history once via HTTP, then rely on WebSocket for new messages
+            loadMessages().then(function() {
+                loadContacts();
+                if (window.refreshInboxBadge) window.refreshInboxBadge();
+            });
+
+            // Open WebSocket connection for this conversation
+            setupWebSocket(userId);
+        }
+
+        function setupWebSocket(otherUserId) {
+            closeSocket();
+            const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+            const socketUrl = scheme + '://' + window.location.host + '/ws/chat/' + otherUserId + '/?token=' + encodeURIComponent(token);
+            chatSocket = new WebSocket(socketUrl);
+
+            chatSocket.onmessage = function(event) {
+                const data = JSON.parse(event.data);
+                const display = document.getElementById('msg_display');
+                getMyUserId(function(myId) {
+                    const isSent = data.sender === myId;
+                    const div = document.createElement('div');
+                    div.className = 'message-bubble ' + (isSent ? 'message-sent' : 'message-received');
+                    div.textContent = data.content;
+                    display.appendChild(div);
+                    display.scrollTop = display.scrollHeight;
+                });
+            };
+
+            chatSocket.onclose = function() {
+                // silently ignore; will reconnect when user selects again
+            };
+        }
+
+        async function loadMessages() {
+            if (!currentReceiverId) return Promise.resolve();
+            try {
+                const res = await fetch('/chat/api/history/?with_user=' + currentReceiverId, {
+                    headers: { 'Authorization': 'Token ' + token }
+                });
+                if (!res.ok) {
+                    console.error('Failed to load messages:', res.status);
+                    return Promise.resolve();
+                }
+                const messages = await res.json();
+                const display = document.getElementById('msg_display');
+                display.innerHTML = '';
+                getMyUserId(function(myId) {
+                    messages.forEach(msg => {
+                        const isSent = msg.sender === myId;
+                        const div = document.createElement('div');
+                        div.className = 'message-bubble ' + (isSent ? 'message-sent' : 'message-received');
+                        div.textContent = msg.content;
+                        display.appendChild(div);
+                    });
+                    display.scrollTop = display.scrollHeight;
+                });
+            } catch (e) {
+                console.error('Failed to load messages:', e);
+            }
+            return Promise.resolve();
+        }
+
+        document.getElementById('chat_form').onsubmit = async function(e) {
+            e.preventDefault();
+            const input = document.getElementById('msg_input');
+            const text = input.value.trim();
+            if (!currentReceiverId || !text) return;
+
+            if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+                chatSocket.send(JSON.stringify({ type: 'message', content: text }));
+                input.value = '';
+            } else {
+                // Fallback to HTTP POST when WebSocket is not connected
+                try {
+                    const res = await fetch('/chat/api/history/', {
+                        method: 'POST',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Authorization': 'Token ' + token
+                        },
+                        body: JSON.stringify({ receiver: currentReceiverId, content: text })
+                    });
+                    if (res.ok) {
+                        const msg = await res.json();
+                        const display = document.getElementById('msg_display');
+                        const div = document.createElement('div');
+                        div.className = 'message-bubble message-sent';
+                        div.textContent = msg.content;
+                        display.appendChild(div);
+                        display.scrollTop = display.scrollHeight;
+                        input.value = '';
+                        loadContacts();
+                        if (window.refreshInboxBadge) window.refreshInboxBadge();
+                    } else {
+                        console.error('Failed to send message:', res.status);
+                    }
+                } catch (err) {
+                    console.error('Failed to send message:', err);
+                }
+            }
+        };
+
+        loadContacts();
+    })();
+</script>
+{% endblock %}

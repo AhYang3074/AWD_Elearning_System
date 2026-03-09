@@ -1,0 +1,476 @@
+{% extends 'Accounts/base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Profile - EduStream{% endblock %}
+{% block current_nav %}profile{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'Accounts/profile.css' %}">
+    <link rel="stylesheet" href="{% static 'Accounts/home.css' %}">
+{% endblock %}
+
+{% block main_content %}
+    <section class="main-card profile-card">
+        <!-- Top: avatar + welcome -->
+        <div class="profile-top">
+            <div class="profile-top-left">
+                <div class="profile-avatar-wrap">
+                    <img id="profileAvatar" class="profile-avatar" src="" alt="Avatar">
+                </div>
+                <div class="profile-welcome">
+                    <h2 class="profile-welcome-title">Welcome, <span id="profileDisplayName">User</span></h2>
+                    <p id="profileRole" class="profile-welcome-role">Loading…</p>
+                </div>
+            </div>
+            <div class="profile-top-actions">
+                <button type="button" id="btnEditProfile" class="btn-profile btn-primary">Edit profile</button>
+                <button type="button" id="btnResetPassword" class="btn-profile btn-secondary">Reset password</button>
+            </div>
+        </div>
+
+        <!-- Read-only personal info -->
+        <div class="profile-info">
+            <div class="profile-info-row">
+                <span class="profile-info-label">Full name</span>
+                <span id="infoRealName" class="profile-info-value">—</span>
+            </div>
+            <div class="profile-info-row">
+                <span class="profile-info-label">Username</span>
+                <span id="infoUsername" class="profile-info-value">—</span>
+            </div>
+            <div class="profile-info-row">
+                <span class="profile-info-label">Email</span>
+                <span id="infoEmail" class="profile-info-value">—</span>
+            </div>
+        </div>
+
+        <p id="profileMessage" class="profile-message hidden"></p>
+
+        <!-- Edit profile panel (hidden by default) -->
+        <div id="editPanel" class="profile-panel profile-edit-panel">
+            <h3 class="profile-panel-title">Edit profile</h3>
+            <form id="profileForm" class="profile-form" enctype="multipart/form-data">
+                <div class="field-group">
+                    <label for="real_name">Full name</label>
+                    <input type="text" id="real_name" name="real_name" class="profile-input" placeholder="Your full name">
+                </div>
+                <div class="field-group">
+                    <label for="username">Username</label>
+                    <input type="text" id="username" name="username" class="profile-input" placeholder="Username (stored in uppercase)">
+                </div>
+                <div class="field-group">
+                    <label for="email">Email</label>
+                    <input type="email" id="email" name="email" class="profile-input" placeholder="e.g. user@gmail.com">
+                    <small style="color:#6b7280;font-size:0.8rem;">Must use @gmail.com, @hotmail.com, or @live.com.my</small>
+                </div>
+                <div class="field-group">
+                    <label for="profile_photo">Profile photo</label>
+                    <input type="file" id="profile_photo" name="profile_photo" class="profile-file-wrap" accept="image/*">
+                </div>
+                <div class="profile-actions">
+                    <button type="submit" class="btn-primary">Save changes</button>
+                    <button type="button" id="btnCancelEdit" class="btn-secondary">Cancel</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Reset password panel (hidden by default) -->
+        <div id="passwordPanel" class="profile-panel profile-password-panel">
+            <h3 class="profile-panel-title">Reset password</h3>
+            <p class="profile-panel-desc">Enter your current password, then set a new one. You will need to confirm the new password.</p>
+
+            <div id="passwordStep1" class="profile-password-step">
+                <div class="field-group">
+                    <label for="old_password">Current password</label>
+                    <input type="password" id="old_password" class="profile-input" placeholder="Enter current password" autocomplete="current-password">
+                </div>
+                <div class="profile-actions">
+                    <button type="button" id="btnVerifyOld" class="btn-primary">Continue</button>
+                </div>
+            </div>
+
+            <div id="passwordStep2" class="profile-password-step">
+                <div class="field-group">
+                    <label for="new_password">New password</label>
+                    <input type="password" id="new_password" class="profile-input" placeholder="At least 8 characters" autocomplete="new-password" minlength="8">
+                </div>
+                <div class="field-group">
+                    <label for="new_password_confirm">Confirm new password</label>
+                    <input type="password" id="new_password_confirm" class="profile-input" placeholder="Confirm new password" autocomplete="new-password">
+                </div>
+                <div class="profile-actions">
+                    <button type="button" id="btnUpdatePassword" class="btn-primary">Update password</button>
+                    <button type="button" id="btnCancelPassword" class="btn-secondary">Cancel</button>
+                </div>
+            </div>
+            <p id="passwordMessage" class="profile-message hidden"></p>
+        </div>
+
+        <!-- My posts (current user only, newest first) -->
+        <div class="profile-my-posts">
+            <h3 class="profile-my-posts-title">My posts</h3>
+            <p class="feed-loading hidden" id="myPostsLoading">Loading…</p>
+            <div id="myPostsList" class="profile-posts-list"></div>
+        </div>
+    </section>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        (function() {
+            const token = window.userToken;
+            if (!token) return;
+
+            const profileAvatar = document.getElementById('profileAvatar');
+            const profileDisplayName = document.getElementById('profileDisplayName');
+            const profileRole = document.getElementById('profileRole');
+            const infoRealName = document.getElementById('infoRealName');
+            const infoUsername = document.getElementById('infoUsername');
+            const infoEmail = document.getElementById('infoEmail');
+            const btnEditProfile = document.getElementById('btnEditProfile');
+            const btnResetPassword = document.getElementById('btnResetPassword');
+            const editPanel = document.getElementById('editPanel');
+            const passwordPanel = document.getElementById('passwordPanel');
+            const profileForm = document.getElementById('profileForm');
+            const profileMessage = document.getElementById('profileMessage');
+            const btnCancelEdit = document.getElementById('btnCancelEdit');
+            const passwordStep1 = document.getElementById('passwordStep1');
+            const passwordStep2 = document.getElementById('passwordStep2');
+            const btnVerifyOld = document.getElementById('btnVerifyOld');
+            const btnUpdatePassword = document.getElementById('btnUpdatePassword');
+            const btnCancelPassword = document.getElementById('btnCancelPassword');
+            const passwordMessage = document.getElementById('passwordMessage');
+            const oldPassword = document.getElementById('old_password');
+            const newPassword = document.getElementById('new_password');
+            const newPasswordConfirm = document.getElementById('new_password_confirm');
+
+            function showProfileMsg(text, isError) {
+                profileMessage.textContent = text;
+                profileMessage.className = 'profile-message ' + (isError ? 'error' : 'success');
+                profileMessage.classList.remove('hidden');
+            }
+
+            function showPasswordMsg(text, isError) {
+                passwordMessage.textContent = text;
+                passwordMessage.className = 'profile-message ' + (isError ? 'error' : 'success');
+                passwordMessage.classList.remove('hidden');
+            }
+
+            function hidePasswordMsg() {
+                passwordMessage.classList.add('hidden');
+            }
+
+            function setAvatar(src) {
+                if (src) {
+                    profileAvatar.src = src;
+                    profileAvatar.style.display = 'block';
+                } else {
+                    profileAvatar.style.display = 'none';
+                }
+            }
+
+            // Load and display profile
+            fetch('/accounts/api/profile/', { headers: { 'Authorization': 'Token ' + token } })
+                .then(function(r) { return r.json(); })
+                .then(function(data) {
+                    profileDisplayName.textContent = data.real_name || data.username || 'User';
+                    profileRole.textContent = data.is_teacher ? 'Teacher' : (data.is_student ? 'Student' : 'User');
+                    infoRealName.textContent = data.real_name || '—';
+                    infoUsername.textContent = data.username || '—';
+                    infoEmail.textContent = data.email || '—';
+                    if (data.profile_photo_url) {
+                        setAvatar(data.profile_photo_url);
+                    }
+                    document.getElementById('real_name').value = data.real_name || '';
+                    document.getElementById('username').value = data.username || '';
+                    document.getElementById('email').value = data.email || '';
+                })
+                .catch(function() { showProfileMsg('Failed to load profile.', true); });
+
+            // Edit profile button: show edit panel, hide password panel
+            btnEditProfile.addEventListener('click', function() {
+                editPanel.classList.add('is-open');
+                passwordPanel.classList.remove('is-open');
+                passwordStep1.classList.add('is-active');
+                passwordStep2.classList.remove('is-active');
+                oldPassword.value = '';
+                newPassword.value = '';
+                newPasswordConfirm.value = '';
+                hidePasswordMsg();
+            });
+
+            btnCancelEdit.addEventListener('click', function() {
+                editPanel.classList.remove('is-open');
+            });
+
+            // Profile photo preview in edit form
+            document.getElementById('profile_photo').addEventListener('change', function(e) {
+                const file = e.target.files[0];
+                if (file && file.type.indexOf('image') === 0) {
+                    const reader = new FileReader();
+                    reader.onload = function(ev) {
+                        setAvatar(ev.target.result);
+                    };
+                    reader.readAsDataURL(file);
+                }
+            });
+
+            profileForm.addEventListener('submit', function(e) {
+                e.preventDefault();
+                const formData = new FormData(profileForm);
+                fetch('/accounts/api/profile/', {
+                    method: 'PATCH',
+                    headers: { 'Authorization': 'Token ' + token },
+                    body: formData
+                }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); }).then(function(res) {
+                    if (res.ok) {
+                        showProfileMsg('Profile updated successfully.');
+                        if (res.data.real_name) {
+                            localStorage.setItem('real_name', res.data.real_name);
+                            profileDisplayName.textContent = res.data.real_name;
+                            infoRealName.textContent = res.data.real_name;
+                        }
+                        if (res.data.username) infoUsername.textContent = res.data.username;
+                        if (res.data.email) infoEmail.textContent = res.data.email || '—';
+                        if (res.data.profile_photo_url) setAvatar(res.data.profile_photo_url);
+                        editPanel.classList.remove('is-open');
+                    } else {
+                        const err = (res.data && (res.data.username ? res.data.username[0] : res.data.real_name ? res.data.real_name[0] : null)) || 'Update failed.';
+                        showProfileMsg(err, true);
+                    }
+                }).catch(function() { showProfileMsg('Failed to update profile.', true); });
+            });
+
+            // Reset password button: show password panel, hide edit panel
+            btnResetPassword.addEventListener('click', function() {
+                passwordPanel.classList.add('is-open');
+                editPanel.classList.remove('is-open');
+                passwordStep1.classList.add('is-active');
+                passwordStep2.classList.remove('is-active');
+                oldPassword.value = '';
+                newPassword.value = '';
+                newPasswordConfirm.value = '';
+                hidePasswordMsg();
+            });
+
+            btnVerifyOld.addEventListener('click', function() {
+                if (!oldPassword.value.trim()) {
+                    showPasswordMsg('Please enter your current password.', true);
+                    return;
+                }
+                passwordStep1.classList.remove('is-active');
+                passwordStep2.classList.add('is-active');
+                hidePasswordMsg();
+            });
+
+            btnCancelPassword.addEventListener('click', function() {
+                passwordPanel.classList.remove('is-open');
+                passwordStep2.classList.remove('is-active');
+                passwordStep1.classList.add('is-active');
+                newPassword.value = '';
+                newPasswordConfirm.value = '';
+                hidePasswordMsg();
+            });
+
+            btnUpdatePassword.addEventListener('click', function() {
+                const old = oldPassword.value;
+                const new1 = newPassword.value;
+                const new2 = newPasswordConfirm.value;
+                if (!old) { showPasswordMsg('Please enter your current password.', true); return; }
+                if (!new1 || !new2) { showPasswordMsg('Please enter and confirm your new password.', true); return; }
+                if (new1 !== new2) { showPasswordMsg('New passwords do not match.', true); return; }
+                fetch('/accounts/api/profile/change-password/', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Token ' + token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ old_password: old, new_password: new1, new_password_confirm: new2 })
+                }).then(function(r) { return r.json().then(function(d) { return { ok: r.ok, data: d }; }); }).then(function(res) {
+                    if (res.ok) {
+                        showPasswordMsg('Password changed successfully.');
+                        passwordPanel.classList.remove('is-open');
+                        passwordStep2.classList.remove('is-active');
+                        passwordStep1.classList.add('is-active');
+                        oldPassword.value = ''; newPassword.value = ''; newPasswordConfirm.value = '';
+                    } else {
+                        showPasswordMsg(res.data.error || 'Failed to change password.', true);
+                    }
+                }).catch(function() { showPasswordMsg('Failed to change password.', true); });
+            });
+
+            // ----- My posts (profile page) -----
+            const myPostsLoading = document.getElementById('myPostsLoading');
+            const myPostsList = document.getElementById('myPostsList');
+
+            function timeAgo(dateStr) {
+                const d = new Date(dateStr);
+                const now = new Date();
+                const sec = Math.floor((now - d) / 1000);
+                if (sec < 60) return 'Just now';
+                if (sec < 3600) return Math.floor(sec / 60) + ' m';
+                if (sec < 86400) return Math.floor(sec / 3600) + ' h';
+                if (sec < 604800) return Math.floor(sec / 86400) + ' d';
+                return d.toLocaleDateString();
+            }
+
+            function escapeAttr(s) {
+                return (s || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+            }
+            function escapeHtml(s) {
+                return (s || '').replace(/</g, '&lt;').replace(/\n/g, '<br>');
+            }
+
+            function renderMyPost(p) {
+                const mediaHtml = p.media_url
+                    ? (p.media_type === 'video'
+                        ? '<div class="feed-post-media-wrap"><video class="feed-post-media" src="' + p.media_url + '" controls></video></div>'
+                        : '<img class="feed-post-media" src="' + p.media_url + '" alt="Post media">')
+                    : '';
+                const avatarUrl = p.author_photo_url || '';
+                const content = p.content || '';
+                const likedClass = p.liked_by_me ? ' btn-liked' : '';
+                const heartIcon = p.liked_by_me
+                    ? '<svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>'
+                    : '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>';
+                let commentsHtml = '';
+                if (p.comments && p.comments.length) {
+                    commentsHtml = p.comments.map(function(c) {
+                        const cAvatar = c.author_photo_url || '';
+                        return '<div class="feed-comment-item"><img class="feed-comment-avatar" src="' + (cAvatar || '') + '" onerror="this.style.display=\'none\'"><div class="feed-comment-body"><span class="feed-comment-author">' + (c.author_name || c.author_username) + '</span><p class="feed-comment-content">' + (c.content || '').replace(/</g, '&lt;') + '</p><span class="feed-comment-time">' + timeAgo(c.created_at) + '</span></div></div>';
+                    }).join('');
+                }
+                const likedByHtml = (p.like_count > 0 && p.liked_by_preview) ? ('Liked by ' + p.liked_by_preview + (p.like_count > 1 ? ' and ' + (p.like_count - 1) + (p.like_count === 2 ? ' other' : ' others') : '') + '<br>') : '';
+                return '<article class="feed-post profile-post" data-post-id="' + p.id + '" data-initial-content="' + escapeAttr(content) + '">' +
+                    '<div class="feed-post-header">' +
+                    '<img class="feed-post-avatar" src="' + avatarUrl + '" alt="" onerror="this.src=\'\';this.style.background=\'#e5e7eb\'">' +
+                    '<div class="feed-post-meta"><span class="feed-post-author">' + (p.author_name || p.author_username) + '</span><br><span class="feed-post-time">' + timeAgo(p.created_at) + '</span></div>' +
+                    '<div class="profile-post-actions">' +
+                    '<button type="button" class="btn-profile-post btn-edit-post" data-post-id="' + p.id + '">Edit</button>' +
+                    '<button type="button" class="btn-profile-post btn-delete-post" data-post-id="' + p.id + '">Delete</button>' +
+                    '</div>' +
+                    '</div>' +
+                    '<div class="feed-post-content-wrap">' +
+                    '<div class="feed-post-content">' + escapeHtml(content) + '</div>' +
+                    mediaHtml +
+                    '<div class="feed-post-actions">' +
+                    '<button type="button" class="btn-like' + likedClass + '" data-post-id="' + p.id + '">' + heartIcon + '<span class="like-count">' + (p.like_count || 0) + '</span></button>' +
+                    '<button type="button" class="btn-comment" data-post-id="' + p.id + '"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg><span class="comment-count">' + (p.comment_count || 0) + '</span></button>' +
+                    '</div>' +
+                    '<div class="feed-post-stats">' + likedByHtml + '</div>' +
+                    '<div class="feed-post-comments">' +
+                    '<h4>Comments</h4>' +
+                    '<div class="feed-comments-list">' + commentsHtml + '</div>' +
+                    '<div class="feed-add-comment"><input type="text" placeholder="Add a comment..." data-post-id="' + p.id + '"><button type="button" class="btn-add-comment" data-post-id="' + p.id + '">Post</button></div>' +
+                    '</div>' +
+                    '</div>' +
+                    '<div class="feed-post-edit-inline hidden" id="edit-inline-' + p.id + '">' +
+                    '<textarea class="profile-edit-textarea" rows="3" placeholder="Content"></textarea>' +
+                    '<div class="profile-edit-btns"><button type="button" class="btn-save-post" data-post-id="' + p.id + '">Save</button><button type="button" class="btn-cancel-edit" data-post-id="' + p.id + '">Cancel</button></div>' +
+                    '</div>' +
+                    '</article>';
+            }
+
+            function loadMyPosts() {
+                myPostsLoading.classList.remove('hidden');
+                myPostsList.innerHTML = '';
+                fetch('/accounts/api/posts/mine/', { headers: { 'Authorization': 'Token ' + token } })
+                    .then(function(r) { return r.json(); })
+                    .then(function(posts) {
+                        myPostsLoading.classList.add('hidden');
+                        if (!posts.length) {
+                            myPostsList.innerHTML = '<p class="feed-empty">You have not posted anything yet.</p>';
+                            return;
+                        }
+                        myPostsList.innerHTML = posts.map(renderMyPost).join('');
+                        myPostsList.querySelectorAll('.btn-like').forEach(function(btn) {
+                            btn.addEventListener('click', async function() {
+                                const postId = this.getAttribute('data-post-id');
+                                const res = await fetch('/accounts/api/posts/' + postId + '/like/', {
+                                    method: 'POST',
+                                    headers: { 'Authorization': 'Token ' + token, 'Content-Type': 'application/json' }
+                                });
+                                if (!res.ok) return;
+                                const data = await res.json();
+                                const likeSpan = this.querySelector('.like-count');
+                                likeSpan.textContent = data.like_count;
+                                this.classList.toggle('btn-liked', data.liked);
+                                this.innerHTML = (data.liked ? '<svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' : '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>') + '<span class="like-count">' + data.like_count + '</span>';
+                                var stats = this.closest('.feed-post').querySelector('.feed-post-stats');
+                                if (stats) stats.innerHTML = data.like_count > 0 ? ('Liked by ' + (data.liked ? 'you' + (data.like_count > 1 ? ' and ' + (data.like_count - 1) + ' others' : '') : (data.like_count + ' user(s)')) + '<br>') : '';
+                            });
+                        });
+                        myPostsList.querySelectorAll('.btn-add-comment').forEach(function(btn) {
+                            btn.addEventListener('click', async function() {
+                                const postId = this.getAttribute('data-post-id');
+                                const input = this.parentElement.querySelector('input');
+                                const content = (input.value || '').trim();
+                                if (!content) return;
+                                const res = await fetch('/accounts/api/posts/' + postId + '/comments/', {
+                                    method: 'POST',
+                                    headers: { 'Authorization': 'Token ' + token, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ content: content })
+                                });
+                                if (res.ok) { input.value = ''; loadMyPosts(); }
+                            });
+                        });
+                        myPostsList.querySelectorAll('.btn-edit-post').forEach(function(btn) {
+                            btn.addEventListener('click', function() {
+                                const postId = this.getAttribute('data-post-id');
+                                const postEl = this.closest('.feed-post');
+                                const initialContent = postEl.getAttribute('data-initial-content') || '';
+                                postEl.querySelector('.feed-post-content-wrap').classList.add('hidden');
+                                const inline = postEl.querySelector('#edit-inline-' + postId);
+                                inline.querySelector('textarea').value = initialContent;
+                                inline.classList.remove('hidden');
+                            });
+                        });
+                        myPostsList.querySelectorAll('.btn-cancel-edit').forEach(function(btn) {
+                            btn.addEventListener('click', function() {
+                                const postId = this.getAttribute('data-post-id');
+                                const postEl = document.querySelector('.profile-post[data-post-id="' + postId + '"]');
+                                if (postEl) {
+                                    postEl.querySelector('.feed-post-content-wrap').classList.remove('hidden');
+                                    postEl.querySelector('#edit-inline-' + postId).classList.add('hidden');
+                                }
+                            });
+                        });
+                        myPostsList.querySelectorAll('.btn-save-post').forEach(function(btn) {
+                            btn.addEventListener('click', function() {
+                                const postId = this.getAttribute('data-post-id');
+                                const inline = document.getElementById('edit-inline-' + postId);
+                                const content = (inline.querySelector('textarea').value || '').trim();
+                                fetch('/accounts/api/posts/' + postId + '/', {
+                                    method: 'PATCH',
+                                    headers: { 'Authorization': 'Token ' + token, 'Content-Type': 'application/json' },
+                                    body: JSON.stringify({ content: content })
+                                }).then(function(r) {
+                                    if (r.ok) {
+                                        loadMyPosts();
+                                    } else {
+                                        r.json().then(function(d) { alert(d.error || 'Update failed.'); });
+                                    }
+                                }).catch(function() { alert('Update failed.'); });
+                            });
+                        });
+                        myPostsList.querySelectorAll('.btn-delete-post').forEach(function(btn) {
+                            btn.addEventListener('click', function() {
+                                const postId = this.getAttribute('data-post-id');
+                                if (!confirm('Delete this post?')) return;
+                                fetch('/accounts/api/posts/' + postId + '/', {
+                                    method: 'DELETE',
+                                    headers: { 'Authorization': 'Token ' + token }
+                                }).then(function(r) {
+                                    if (r.ok) loadMyPosts();
+                                    else r.json().then(function(d) { alert(d.error || 'Delete failed.'); });
+                                }).catch(function() { alert('Delete failed.'); });
+                            });
+                        });
+                    })
+                    .catch(function() {
+                        myPostsLoading.classList.remove('hidden');
+                        myPostsLoading.textContent = 'Failed to load posts.';
+                    });
+            }
+
+            loadMyPosts();
+        })();
+    </script>
+{% endblock %}

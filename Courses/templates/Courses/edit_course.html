@@ -1,0 +1,107 @@
+{% extends 'Accounts/base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Edit Course - EduStream{% endblock %}
+{% block current_nav %}my_courses{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'Courses/my_courses.css' %}">
+{% endblock %}
+
+{% block main_content %}
+    <section class="main-card">
+        <div class="courses-header">
+            <div>
+                <h2>Edit course</h2>
+                <p>Update the course details below.</p>
+            </div>
+        </div>
+
+        <form id="editCourseForm" class="course-form">
+            <div class="field-group">
+                <label for="title">Course title</label>
+                <input type="text" id="title" class="course-input" placeholder="Course title" required>
+            </div>
+            <div class="field-group">
+                <label for="category">Category</label>
+                <select id="category" class="course-select">
+                    <option value="CS">Computer Science</option>
+                    <option value="BUS">Business</option>
+                    <option value="ART">Art</option>
+                    <option value="LNG">Language</option>
+                </select>
+            </div>
+            <div class="field-group">
+                <label for="description">Description</label>
+                <textarea id="description" class="course-textarea" placeholder="Course description" required></textarea>
+            </div>
+            <div class="course-actions">
+                <button type="button" class="btn-secondary" onclick="window.location.href='/courses/my/'">Cancel</button>
+                <button type="submit" class="btn-primary">Save changes</button>
+            </div>
+            <p id="edit_message" class="message hidden"></p>
+        </form>
+    </section>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        (function() {
+            const token = window.userToken;
+            if (!token) {
+                window.location.href = '/accounts/login/';
+                return;
+            }
+            const courseId = {{ course_id }};
+            const form = document.getElementById('editCourseForm');
+            const msgEl = document.getElementById('edit_message');
+
+            async function loadCourse() {
+                const res = await fetch('/courses/api/courses/' + courseId + '/', {
+                    headers: { 'Authorization': 'Token ' + token },
+                });
+                if (!res.ok) {
+                    msgEl.textContent = 'Failed to load course.';
+                    msgEl.classList.remove('hidden');
+                    return;
+                }
+                const data = await res.json();
+                document.getElementById('title').value = data.title || '';
+                document.getElementById('category').value = data.category || 'CS';
+                document.getElementById('description').value = data.description || '';
+            }
+
+            form.onsubmit = async function(e) {
+                e.preventDefault();
+                msgEl.classList.add('hidden');
+                const res = await fetch('/courses/api/courses/' + courseId + '/', {
+                    method: 'PATCH',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Token ' + token,
+                    },
+                    body: JSON.stringify({
+                        title: document.getElementById('title').value,
+                        category: document.getElementById('category').value,
+                        description: document.getElementById('description').value,
+                    }),
+                });
+                if (res.ok) {
+                    msgEl.className = 'message success';
+                    msgEl.textContent = 'Course updated. Redirecting...';
+                    msgEl.classList.remove('hidden');
+                    setTimeout(function() {
+                        window.location.href = '/courses/my/';
+                    }, 1200);
+                } else {
+                    const err = await res.json().catch(function() { return {}; });
+                    msgEl.className = 'message error';
+                    msgEl.textContent = err.error || 'Update failed.';
+                    msgEl.classList.remove('hidden');
+                }
+            };
+
+            loadCourse();
+        })();
+    </script>
+{% endblock %}

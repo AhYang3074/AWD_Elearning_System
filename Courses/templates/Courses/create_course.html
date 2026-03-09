@@ -1,0 +1,104 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Create Course - EduStream</title>
+    <link rel="stylesheet" href="{% static 'Courses/create_course.css' %}">
+</head>
+<body>
+    <div class="course-shell">
+        <div class="course-header">
+            <div>
+                <h2>Create new course</h2>
+                <p>Design and publish a new learning experience for your students.</p>
+            </div>
+            <span class="course-tag">Teacher only</span>
+        </div>
+
+        <form id="courseForm" class="course-form">
+            <div class="field-group">
+                <label for="title">Course title</label>
+                <input
+                    type="text"
+                    id="title"
+                    class="course-input"
+                    placeholder="e.g. Introduction to Web Development"
+                    required
+                >
+            </div>
+
+            <div class="field-group">
+                <label for="category">Category</label>
+                <select id="category" class="course-select">
+                    <option value="CS">Computer Science</option>
+                    <option value="BUS">Business</option>
+                    <option value="ART">Art</option>
+                    <option value="LNG">Language</option>
+                </select>
+                <small>This helps students quickly filter courses by area.</small>
+            </div>
+
+            <div class="field-group">
+                <label for="description">Course description</label>
+                <textarea
+                    id="description"
+                    class="course-textarea"
+                    placeholder="Describe the goals, topics and outcomes of this course."
+                    required
+                ></textarea>
+                <small>This description will be visible to students when they browse courses.</small>
+            </div>
+
+            <div class="course-actions">
+                <button type="button" class="btn-secondary" onclick="window.history.back()">Cancel</button>
+                <button type="submit" class="btn-primary">Publish course</button>
+            </div>
+
+            <div id="message" class="message"></div>
+        </form>
+    </div>
+
+    <script>
+        (function() {
+            if (!localStorage.getItem('user_token')) {
+                alert('Please sign in first.');
+                window.location.href = '/accounts/login/';
+                return;
+            }
+        })();
+        document.getElementById('courseForm').onsubmit = async (e) => {
+            e.preventDefault();
+            const token = localStorage.getItem('user_token'); 
+
+            const payload = {
+                title: document.getElementById('title').value,
+                description: document.getElementById('description').value,
+                category: document.getElementById('category').value,
+            };
+
+            const response = await fetch('/courses/api/create/', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': 'Token ' + token 
+                },
+                body: JSON.stringify(payload)
+            });
+
+            const messageEl = document.getElementById('message');
+
+            if (response.ok) {
+                messageEl.className = 'message success';
+                messageEl.textContent = 'Course created successfully! Redirecting to dashboard...';
+                setTimeout(() => {
+                    window.location.href = "{% url 'profile_page' %}";
+                }, 1500);
+            } else {
+                messageEl.className = 'message error';
+                messageEl.textContent = 'Failed to create course. Are you signed in as a teacher?';
+            }
+        };
+    </script>
+</body>
+</html>

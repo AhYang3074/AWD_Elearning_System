@@ -1,0 +1,366 @@
+/* Profile page: avatar on top, then info, then two buttons; panels for edit / reset password */
+.dashboard-main .profile-card {
+    width: 100%;
+    max-width: 90%;
+    margin-left: auto;
+    margin-right: auto;
+}
+
+/* Top: avatar + welcome on left, Edit / Reset password on right */
+.profile-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1.25rem;
+    margin-bottom: 1.75rem;
+}
+
+.profile-top-left {
+    display: flex;
+    align-items: center;
+    gap: 1.25rem;
+}
+
+.profile-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    flex-shrink: 0;
+}
+
+.profile-avatar-wrap {
+    width: 88px;
+    height: 88px;
+    border-radius: 50%;
+    border: 2px solid #e5e7eb;
+    background: #e5e7eb;
+    overflow: hidden;
+    flex-shrink: 0;
+}
+
+.profile-avatar {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: none;
+}
+
+.profile-avatar[src]:not([src=""]) {
+    display: block;
+}
+
+.profile-welcome {
+    flex: 1;
+}
+
+.profile-welcome-title {
+    margin: 0 0 0.25rem;
+    font-size: 1.35rem;
+    font-weight: 600;
+    color: #111827;
+}
+
+.profile-welcome-title .profile-accent {
+    color: #dc2626;
+}
+
+.profile-welcome-role {
+    margin: 0;
+    font-size: 0.9rem;
+    color: #6b7280;
+}
+
+/* Personal info: label left, value right (two-column feel) */
+.profile-info {
+    margin-bottom: 1.5rem;
+}
+
+.profile-info-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    padding: 0.5rem 0;
+    border-bottom: 1px solid #f3f4f6;
+    gap: 1rem;
+}
+
+.profile-info-row:last-child {
+    border-bottom: none;
+}
+
+.profile-info-label {
+    font-size: 0.9rem;
+    font-weight: 500;
+    color: #111827;
+}
+
+.profile-info-value {
+    font-size: 0.9rem;
+    color: #4b5563;
+    text-align: right;
+}
+
+
+.btn-profile {
+    padding: 0.7rem 1.4rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform 0.15s ease, box-shadow 0.15s ease, opacity 0.15s ease;
+}
+
+.btn-profile.btn-primary {
+    border: none;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: #fff;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, 0.35);
+}
+
+.btn-profile.btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 28px rgba(79, 70, 229, 0.45);
+}
+
+.btn-profile.btn-secondary {
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #4b5563;
+}
+
+.btn-profile.btn-secondary:hover {
+    background: #f9fafb;
+    border-color: #9ca3af;
+}
+
+/* Panels: Edit profile / Reset password (hidden until button clicked) */
+.profile-panel {
+    display: none;
+    margin-top: 1.75rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #e5e7eb;
+}
+
+.profile-panel.is-open {
+    display: block;
+}
+
+.profile-panel-title {
+    margin: 0 0 0.5rem;
+    font-size: 1.05rem;
+    font-weight: 600;
+    color: #111827;
+}
+
+.profile-panel-desc {
+    margin: 0 0 1rem;
+    font-size: 0.9rem;
+    color: #6b7280;
+}
+
+.profile-form .field-group {
+    margin-bottom: 1rem;
+}
+
+.profile-form .field-group label {
+    display: block;
+    margin-bottom: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 500;
+    color: #4b5563;
+}
+
+.profile-form .profile-input,
+.profile-form .profile-file-wrap {
+    width: 100%;
+    max-width: 320px;
+    padding: 0.65rem 0.85rem;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    font-size: 0.95rem;
+    box-sizing: border-box;
+    background: #f9fafb;
+    transition: border-color 0.18s ease, box-shadow 0.18s ease, background 0.18s ease;
+}
+
+.profile-form .profile-input:focus {
+    outline: none;
+    border-color: #6366f1;
+    background: #fff;
+    box-shadow: 0 0 0 1px #6366f1;
+}
+
+.profile-form .profile-file-wrap {
+    padding: 0.5rem 0.85rem;
+    background: #fff;
+}
+
+.profile-actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 1rem;
+}
+
+.profile-actions .btn-primary {
+    padding: 0.65rem 1.25rem;
+    border-radius: 999px;
+    border: none;
+    background: linear-gradient(135deg, #4f46e5 0%, #7c3aed 100%);
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 10px 24px rgba(79, 70, 229, 0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+.profile-actions .btn-primary:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 14px 28px rgba(79, 70, 229, 0.45);
+}
+
+.profile-actions .btn-secondary {
+    padding: 0.65rem 1.25rem;
+    border-radius: 999px;
+    border: 1px solid #d1d5db;
+    background: #fff;
+    color: #4b5563;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.profile-actions .btn-secondary:hover {
+    background: #f9fafb;
+    border-color: #9ca3af;
+}
+
+/* Password steps */
+.profile-password-step {
+    display: none;
+}
+
+.profile-password-step.is-active {
+    display: block;
+}
+
+.profile-password-step .field-group {
+    margin-bottom: 1rem;
+}
+
+.profile-password-step .profile-input {
+    max-width: 320px;
+}
+
+.profile-message {
+    margin-top: 0.75rem;
+    font-size: 0.88rem;
+}
+
+.profile-message.success {
+    color: #059669;
+}
+
+.profile-message.error {
+    color: #dc2626 !important;
+}
+
+.profile-message.hidden {
+    display: none;
+}
+
+/* My posts section (profile page) */
+.profile-my-posts {
+    margin-top: 2rem;
+    padding-top: 1.5rem;
+    border-top: 1px solid #e5e7eb;
+}
+
+.profile-my-posts-title {
+    margin: 0 0 1rem;
+    font-size: 1.1rem;
+    font-weight: 600;
+    color: #111827;
+}
+
+.profile-posts-list {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+}
+
+.profile-post .feed-post-header {
+    flex-wrap: wrap;
+}
+
+.profile-post-actions {
+    display: flex;
+    gap: 0.5rem;
+    margin-left: auto;
+}
+
+.btn-profile-post {
+    padding: 0.4rem 0.8rem;
+    border-radius: 8px;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+    border: 1px solid #d1d5db;
+    background: #f9fafb;
+    color: #4b5563;
+}
+
+.btn-profile-post:hover {
+    background: #f3f4f6;
+}
+
+.btn-profile-post.btn-delete-post {
+    border-color: #fca5a5;
+    background: #fef2f2;
+    color: #dc2626;
+}
+
+.btn-profile-post.btn-delete-post:hover {
+    background: #fee2e2;
+}
+
+.feed-post-edit-inline {
+    padding: 12px 18px;
+    background: #f9fafb;
+    border-top: 1px solid #e5e7eb;
+}
+
+.profile-edit-textarea {
+    width: 100%;
+    padding: 10px 12px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    font-size: 0.9rem;
+    margin-bottom: 10px;
+}
+
+.profile-edit-btns {
+    display: flex;
+    gap: 8px;
+}
+
+.profile-edit-btns button {
+    padding: 8px 16px;
+    border-radius: 8px;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.profile-edit-btns .btn-save-post {
+    background: #4f46e5;
+    color: #fff;
+    border: none;
+}
+
+.profile-edit-btns .btn-cancel-edit {
+    background: #fff;
+    border: 1px solid #d1d5db;
+    color: #4b5563;
+}

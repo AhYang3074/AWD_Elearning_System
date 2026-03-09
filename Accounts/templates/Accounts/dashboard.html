@@ -1,0 +1,204 @@
+{% extends 'Accounts/base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Home - EduStream{% endblock %}
+{% block current_nav %}dashboard{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'Accounts/home.css' %}">
+{% endblock %}
+
+{% block main_content %}
+<section class="home-feed">
+    <!-- Create post -->
+    <div class="create-post-card">
+        <h3>Share something</h3>
+        <textarea id="post_content" class="create-post-textarea" placeholder="What's on your mind?"></textarea>
+        <div class="create-post-actions">
+            <input type="file" id="post_media" accept="image/*,video/*">
+            <button type="button" class="btn-upload" id="btn_upload_media">📷 Photo / Video</button>
+            <div class="create-post-preview hidden" id="post_preview"></div>
+            <button type="button" class="btn-upload" id="btn_clear_media" style="display:none;">Clear</button>
+            <button type="button" class="btn-upload" id="btn_submit_post" style="margin-left:auto; background:#4f46e5; color:#fff;">Post</button>
+        </div>
+    </div>
+
+    <!-- Feed -->
+    <div id="feed_container">
+        <p class="feed-loading" id="feed_loading">Loading...</p>
+        <div id="feed_list"></div>
+    </div>
+</section>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function() {
+    const token = window.userToken;
+    if (!token) return;
+
+    const postContent = document.getElementById('post_content');
+    const postMedia = document.getElementById('post_media');
+    const postPreview = document.getElementById('post_preview');
+    const btnUploadMedia = document.getElementById('btn_upload_media');
+    const btnClearMedia = document.getElementById('btn_clear_media');
+    const btnSubmitPost = document.getElementById('btn_submit_post');
+    const feedLoading = document.getElementById('feed_loading');
+    const feedList = document.getElementById('feed_list');
+
+    let selectedFile = null;
+
+    btnUploadMedia.addEventListener('click', () => postMedia.click());
+    postMedia.addEventListener('change', function() {
+        const file = this.files[0];
+        if (!file) return;
+        selectedFile = file;
+        const isVideo = file.type.startsWith('video/');
+        postPreview.innerHTML = isVideo
+            ? '<video src="' + URL.createObjectURL(file) + '" controls style="max-width:200px;max-height:150px;"></video>'
+            : '<img src="' + URL.createObjectURL(file) + '" alt="Preview">';
+        postPreview.classList.remove('hidden');
+        btnClearMedia.style.display = 'inline-block';
+    });
+    btnClearMedia.addEventListener('click', function() {
+        postMedia.value = '';
+        selectedFile = null;
+        postPreview.innerHTML = '';
+        postPreview.classList.add('hidden');
+        btnClearMedia.style.display = 'none';
+    });
+
+    function timeAgo(dateStr) {
+        const d = new Date(dateStr);
+        const now = new Date();
+        const sec = Math.floor((now - d) / 1000);
+        if (sec < 60) return 'Just now';
+        if (sec < 3600) return Math.floor(sec / 60) + ' m';
+        if (sec < 86400) return Math.floor(sec / 3600) + ' h';
+        if (sec < 604800) return Math.floor(sec / 86400) + ' d';
+        return d.toLocaleDateString();
+    }
+
+    function renderPost(p) {
+        const mediaHtml = p.media_url
+            ? (p.media_type === 'video'
+                ? '<div class="feed-post-media-wrap"><video class="feed-post-media" src="' + p.media_url + '" controls></video></div>'
+                : '<img class="feed-post-media" src="' + p.media_url + '" alt="Post media">')
+            : '';
+        const likedClass = p.liked_by_me ? ' btn-liked' : '';
+        const heartIcon = p.liked_by_me
+            ? '<svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>'
+            : '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>';
+        let commentsHtml = '';
+        if (p.comments && p.comments.length) {
+            commentsHtml = p.comments.map(c => {
+                const cAvatar = c.author_photo_url || '';
+                return '<div class="feed-comment-item"><img class="feed-comment-avatar" src="' + (cAvatar || '') + '" onerror="this.style.display=\'none\'"><div class="feed-comment-body"><span class="feed-comment-author">' + (c.author_name || c.author_username) + '</span><p class="feed-comment-content">' + (c.content || '').replace(/</g, '&lt;') + '</p><span class="feed-comment-time">' + timeAgo(c.created_at) + '</span></div></div>';
+            }).join('');
+        }
+        const avatarUrl = p.author_photo_url || '';
+        return '<article class="feed-post" data-post-id="' + p.id + '">' +
+            '<div class="feed-post-header">' +
+            '<img class="feed-post-avatar" src="' + avatarUrl + '" alt="" onerror="this.src=\'\';this.style.background=\'#e5e7eb\'">' +
+            '<div class="feed-post-meta"><span class="feed-post-author">' + (p.author_name || p.author_username) + '</span><br><span class="feed-post-time">' + timeAgo(p.created_at) + '</span></div>' +
+            '</div>' +
+            (p.content ? '<div class="feed-post-content">' + (p.content || '').replace(/</g, '&lt;').replace(/\n/g, '<br>') + '</div>' : '') +
+            mediaHtml +
+            '<div class="feed-post-actions">' +
+            '<button type="button" class="btn-like' + likedClass + '" data-post-id="' + p.id + '">' + heartIcon + '<span class="like-count">' + (p.like_count || 0) + '</span></button>' +
+            '<button type="button" class="btn-comment" data-post-id="' + p.id + '"><svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z"/></svg><span class="comment-count">' + (p.comment_count || 0) + '</span></button>' +
+            '</div>' +
+            '<div class="feed-post-stats" id="post-stats-' + p.id + '">' + (p.like_count > 0 && p.liked_by_preview ? ('Liked by ' + p.liked_by_preview + (p.like_count > 1 ? ' and ' + (p.like_count - 1) + (p.like_count === 2 ? ' other' : ' others') : '') + '<br>') : '') + '</div>' +
+            '<div class="feed-post-comments" id="post-comments-' + p.id + '">' +
+            '<h4>Comments</h4>' +
+            '<div class="feed-comments-list">' + commentsHtml + '</div>' +
+            '<div class="feed-add-comment"><input type="text" placeholder="Add a comment..." data-post-id="' + p.id + '"><button type="button" class="btn-add-comment" data-post-id="' + p.id + '">Post</button></div>' +
+            '</div>' +
+            '</article>';
+    }
+
+    async function loadFeed() {
+        feedLoading.classList.remove('hidden');
+        feedList.innerHTML = '';
+        try {
+            const res = await fetch('/accounts/api/posts/', { headers: { 'Authorization': 'Token ' + token } });
+            if (!res.ok) throw new Error('Failed to load');
+            const posts = await res.json();
+            feedLoading.classList.add('hidden');
+            if (!posts.length) {
+                feedList.innerHTML = '<p class="feed-empty">No posts yet. Be the first to share!</p>';
+                return;
+            }
+            feedList.innerHTML = posts.map(renderPost).join('');
+            bindPostEvents();
+        } catch (e) {
+            feedLoading.textContent = 'Failed to load feed.';
+        }
+    }
+
+    function bindPostEvents() {
+        feedList.querySelectorAll('.btn-like').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                const postId = this.getAttribute('data-post-id');
+                const res = await fetch('/accounts/api/posts/' + postId + '/like/', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Token ' + token, 'Content-Type': 'application/json' }
+                });
+                if (!res.ok) return;
+                const data = await res.json();
+                const likeSpan = this.querySelector('.like-count');
+                likeSpan.textContent = data.like_count;
+                this.classList.toggle('btn-liked', data.liked);
+                this.innerHTML = (data.liked ? '<svg fill="currentColor" viewBox="0 0 24 24"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>' : '<svg fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4.318 6.318a4.5 4.5 0 000 6.364L12 20.364l7.682-7.682a4.5 4.5 0 00-6.364-6.364L12 7.636l-1.318-1.318a4.5 4.5 0 00-6.364 0z"/></svg>') + '<span class="like-count">' + data.like_count + '</span>';
+            });
+        });
+        feedList.querySelectorAll('.btn-add-comment').forEach(btn => {
+            btn.addEventListener('click', async function() {
+                const postId = this.getAttribute('data-post-id');
+                const input = this.parentElement.querySelector('input');
+                const content = (input.value || '').trim();
+                if (!content) return;
+                const res = await fetch('/accounts/api/posts/' + postId + '/comments/', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Token ' + token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ content: content })
+                });
+                if (!res.ok) return;
+                input.value = '';
+                loadFeed();
+            });
+        });
+    }
+
+    btnSubmitPost.addEventListener('click', async function() {
+        const content = (postContent.value || '').trim();
+        if (!content && !selectedFile) {
+            alert('Please add some text or a photo/video.');
+            return;
+        }
+        const fd = new FormData();
+        fd.append('content', content);
+        if (selectedFile) fd.append('media', selectedFile);
+        try {
+            const res = await fetch('/accounts/api/posts/', {
+                method: 'POST',
+                headers: { 'Authorization': 'Token ' + token },
+                body: fd
+            });
+            if (!res.ok) {
+                const d = await res.json().catch(() => ({}));
+                alert(d.error || 'Failed to post.');
+                return;
+            }
+            postContent.value = '';
+            btnClearMedia.click();
+            loadFeed();
+        } catch (e) {
+            alert('Failed to post.');
+        }
+    });
+
+    loadFeed();
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,322 @@
+{% extends 'Accounts/base_dashboard.html' %}
+{% load static %}
+
+{% block title %}Upload materials - EduStream{% endblock %}
+{% block current_nav %}upload_materials{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'Courses/my_courses.css' %}">
+{% endblock %}
+
+{% block main_content %}
+    <section class="main-card upload-materials-card">
+        <div class="courses-header">
+            <div>
+                <h2>Upload materials</h2>
+                <p>Select a course, add a topic and description, then upload a file. Students can view and download materials for courses they are enrolled in.</p>
+            </div>
+        </div>
+
+        <form id="upload_form" class="course-form">
+            <div class="field-group">
+                <label for="course_select">Course</label>
+                <select id="course_select" class="course-input">
+                    <option value="">-- Select course --</option>
+                </select>
+            </div>
+            <div class="field-group">
+                <label for="topic">Topic</label>
+                <input type="text" id="topic" class="course-input" placeholder="e.g. Week 1 - Introduction" required>
+            </div>
+            <div class="field-group">
+                <label for="mat_description">Description</label>
+                <textarea id="mat_description" class="course-textarea" placeholder="Brief description of this material (optional)" rows="3"></textarea>
+            </div>
+            <div class="field-group">
+                <label for="mat_file">File</label>
+                <input type="file" id="mat_file" class="course-input course-file-input" accept="*">
+                <small class="field-hint">Any file type (PDF, documents, images, etc.)</small>
+            </div>
+            <div class="course-actions">
+                <button type="submit" id="btn_upload" class="btn-course btn-primary">Upload</button>
+            </div>
+            <p id="upload_message" class="message hidden"></p>
+        </form>
+
+        <div id="materials_list_section" class="materials-list-section hidden">
+            <h3 class="materials-list-title">Materials for this course</h3>
+            <div id="materials_list" class="materials-list"></div>
+        </div>
+    </section>
+
+    <!-- Edit material modal (same style as upload form / profile panels) -->
+    <div id="edit_material_modal" class="course-modal hidden">
+        <div class="course-modal-backdrop"></div>
+        <div class="course-modal-box course-modal-box--wide">
+            <h3 class="course-modal-title">Edit material</h3>
+            <form id="edit_material_form" class="course-form course-form--modal">
+                <input type="hidden" id="edit_material_id" value="">
+                <div class="field-group">
+                    <label for="edit_material_topic">Topic</label>
+                    <input type="text" id="edit_material_topic" class="course-input" placeholder="Topic" required>
+                </div>
+                <div class="field-group">
+                    <label for="edit_material_desc">Description</label>
+                    <textarea id="edit_material_desc" class="course-textarea" placeholder="Description (optional)" rows="3"></textarea>
+                </div>
+                <div class="field-group">
+                    <label for="edit_material_file">Replace file (optional)</label>
+                    <input type="file" id="edit_material_file" class="course-input course-file-input" accept="*">
+                </div>
+                <div class="course-modal-actions">
+                    <button type="submit" class="btn-course btn-primary">Save</button>
+                    <button type="button" id="edit_material_cancel" class="btn-course btn-secondary">Cancel</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Delete material confirm -->
+    <div id="delete_material_modal" class="course-modal hidden">
+        <div class="course-modal-backdrop"></div>
+        <div class="course-modal-box">
+            <h3 class="course-modal-title">Delete material</h3>
+            <p id="delete_material_text" class="course-modal-text">Are you sure you want to delete this material?</p>
+            <div class="course-modal-actions">
+                <button type="button" id="delete_material_confirm" class="btn-course btn-danger">Delete</button>
+                <button type="button" id="delete_material_cancel" class="btn-course btn-secondary">Cancel</button>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        (function() {
+            const token = window.userToken;
+            if (!token || !window.isTeacher) {
+                window.location.href = '/accounts/login/';
+                return;
+            }
+            const courseSelect = document.getElementById('course_select');
+            const topicInput = document.getElementById('topic');
+            const descInput = document.getElementById('mat_description');
+            const fileInput = document.getElementById('mat_file');
+            const form = document.getElementById('upload_form');
+            const msgEl = document.getElementById('upload_message');
+            const listSection = document.getElementById('materials_list_section');
+            const listEl = document.getElementById('materials_list');
+
+            document.querySelectorAll('.nav-item--active').forEach(el => el.classList.remove('nav-item--active'));
+            const uploadNav = document.querySelector('.nav-item[data-nav="upload_materials"]');
+            if (uploadNav) uploadNav.classList.add('nav-item--active');
+
+            async function loadMyCourses() {
+                const res = await fetch('/courses/api/my/', {
+                    headers: { 'Authorization': 'Token ' + token },
+                });
+                if (!res.ok) return;
+                const courses = await res.json();
+                courseSelect.innerHTML = '<option value="">-- Select course --</option>';
+                courses.forEach(function(c) {
+                    const opt = document.createElement('option');
+                    opt.value = c.id;
+                    opt.textContent = c.title;
+                    courseSelect.appendChild(opt);
+                });
+            }
+
+            courseSelect.addEventListener('change', function() {
+                const cid = courseSelect.value;
+                listSection.classList.add('hidden');
+                if (cid) loadMaterials(cid);
+            });
+
+            let currentMaterialsCourseId = null;
+
+            async function loadMaterials(courseId) {
+                currentMaterialsCourseId = courseId;
+                const res = await fetch('/courses/api/courses/' + courseId + '/materials/', {
+                    headers: { 'Authorization': 'Token ' + token },
+                });
+                if (!res.ok) return;
+                const materials = await res.json();
+                const titleEl = document.querySelector('.materials-list-title');
+                if (titleEl) titleEl.textContent = 'Materials for this course';
+                listEl.innerHTML = '';
+                if (materials.length === 0) {
+                    listEl.innerHTML = '<p class="applicants-empty">No materials yet. Upload one above.</p>';
+                } else {
+                    materials.forEach(function(m) {
+                        const url = m.file_url || m.file || '#';
+                        const topic = m.title || 'Material';
+                        const desc = (m.description || '').trim();
+                        const mid = m.id;
+                        const row = document.createElement('div');
+                        row.className = 'material-row';
+                        row.innerHTML = '<div class="material-row-main"><span class="material-topic">' + escapeHtml(topic) + '</span>' +
+                            (desc ? '<p class="material-desc">' + escapeHtml(desc) + '</p>' : '') +
+                            '</div><div class="material-row-actions">' +
+                            '<button type="button" class="btn-course btn-sm btn-secondary btn-edit-mat" data-material-id="' + mid + '" data-topic="' + escapeHtml(topic).replace(/"/g, '&quot;') + '" data-desc="' + escapeHtml(desc).replace(/"/g, '&quot;') + '">Edit</button> ' +
+                            '<a href="' + url + '" target="_blank" rel="noopener" class="btn-course btn-sm btn-primary">View</a> ' +
+                            '<button type="button" class="btn-course btn-sm btn-danger btn-delete-mat" data-material-id="' + mid + '" data-topic="' + escapeHtml(topic).replace(/"/g, '&quot;') + '">Delete</button></div>';
+                        listEl.appendChild(row);
+                    });
+                    listEl.querySelectorAll('.btn-edit-mat').forEach(function(btn) {
+                        btn.addEventListener('click', function() {
+                            const id = this.getAttribute('data-material-id');
+                            const topic = this.getAttribute('data-topic') || '';
+                            const desc = this.getAttribute('data-desc') || '';
+                            document.getElementById('edit_material_id').value = id;
+                            document.getElementById('edit_material_topic').value = topic;
+                            document.getElementById('edit_material_desc').value = desc;
+                            document.getElementById('edit_material_file').value = '';
+                            document.getElementById('edit_material_modal').classList.remove('hidden');
+                        });
+                    });
+                    listEl.querySelectorAll('.btn-delete-mat').forEach(function(btn) {
+                        btn.addEventListener('click', function() {
+                            window._pendingDeleteMatId = this.getAttribute('data-material-id');
+                            window._pendingDeleteMatTopic = this.getAttribute('data-topic') || 'this material';
+                            document.getElementById('delete_material_text').textContent = 'Are you sure you want to delete "' + window._pendingDeleteMatTopic + '"?';
+                            document.getElementById('delete_material_modal').classList.remove('hidden');
+                        });
+                    });
+                }
+                listSection.classList.remove('hidden');
+            }
+
+            function escapeHtml(s) {
+                const div = document.createElement('div');
+                div.textContent = s;
+                return div.innerHTML;
+            }
+
+            document.getElementById('edit_material_form').addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const matId = document.getElementById('edit_material_id').value;
+                const cid = currentMaterialsCourseId;
+                if (!cid || !matId) return;
+                const topic = (document.getElementById('edit_material_topic').value || '').trim();
+                if (!topic) {
+                    msgEl.textContent = 'Topic is required.';
+                    msgEl.className = 'message error';
+                    msgEl.classList.remove('hidden');
+                    return;
+                }
+                const formData = new FormData();
+                formData.append('title', topic);
+                formData.append('description', (document.getElementById('edit_material_desc').value || '').trim());
+                const fileInput = document.getElementById('edit_material_file');
+                if (fileInput.files && fileInput.files[0]) formData.append('file', fileInput.files[0]);
+                const res = await fetch('/courses/api/courses/' + cid + '/materials/' + matId + '/', {
+                    method: 'PATCH',
+                    headers: { 'Authorization': 'Token ' + token },
+                    body: formData,
+                });
+                document.getElementById('edit_material_modal').classList.add('hidden');
+                if (res.ok) {
+                    msgEl.className = 'message success';
+                    msgEl.textContent = 'Material updated.';
+                    msgEl.classList.remove('hidden');
+                    loadMaterials(cid);
+                } else {
+                    const data = await res.json().catch(function() { return {}; });
+                    msgEl.className = 'message error';
+                    msgEl.textContent = data.error || 'Update failed.';
+                    msgEl.classList.remove('hidden');
+                }
+            });
+            document.getElementById('edit_material_cancel').addEventListener('click', function() {
+                document.getElementById('edit_material_modal').classList.add('hidden');
+            });
+            document.querySelector('#edit_material_modal .course-modal-backdrop').addEventListener('click', function() {
+                document.getElementById('edit_material_modal').classList.add('hidden');
+            });
+
+            document.getElementById('delete_material_confirm').addEventListener('click', async function() {
+                const matId = window._pendingDeleteMatId;
+                const cid = currentMaterialsCourseId;
+                if (!cid || !matId) {
+                    document.getElementById('delete_material_modal').classList.add('hidden');
+                    return;
+                }
+                const res = await fetch('/courses/api/courses/' + cid + '/materials/' + matId + '/', {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Token ' + token },
+                });
+                document.getElementById('delete_material_modal').classList.add('hidden');
+                window._pendingDeleteMatId = null;
+                if (res.ok) {
+                    msgEl.className = 'message success';
+                    msgEl.textContent = 'Material deleted.';
+                    msgEl.classList.remove('hidden');
+                    loadMaterials(cid);
+                } else {
+                    const data = await res.json().catch(function() { return {}; });
+                    msgEl.className = 'message error';
+                    msgEl.textContent = data.error || 'Delete failed.';
+                    msgEl.classList.remove('hidden');
+                }
+            });
+            document.getElementById('delete_material_cancel').addEventListener('click', function() {
+                document.getElementById('delete_material_modal').classList.add('hidden');
+                window._pendingDeleteMatId = null;
+            });
+            document.querySelector('#delete_material_modal .course-modal-backdrop').addEventListener('click', function() {
+                document.getElementById('delete_material_modal').classList.add('hidden');
+                window._pendingDeleteMatId = null;
+            });
+
+            form.addEventListener('submit', async function(e) {
+                e.preventDefault();
+                const cid = courseSelect.value;
+                if (!cid) {
+                    msgEl.textContent = 'Please select a course.';
+                    msgEl.className = 'message error';
+                    msgEl.classList.remove('hidden');
+                    return;
+                }
+                const topic = (topicInput.value || '').trim();
+                if (!topic) {
+                    msgEl.textContent = 'Please enter a topic.';
+                    msgEl.className = 'message error';
+                    msgEl.classList.remove('hidden');
+                    return;
+                }
+                if (!fileInput.files || !fileInput.files[0]) {
+                    msgEl.textContent = 'Please select a file.';
+                    msgEl.className = 'message error';
+                    msgEl.classList.remove('hidden');
+                    return;
+                }
+                msgEl.classList.add('hidden');
+                const formData = new FormData();
+                formData.append('title', topic);
+                formData.append('description', (descInput.value || '').trim());
+                formData.append('file', fileInput.files[0]);
+                const res = await fetch('/courses/api/courses/' + cid + '/materials/upload/', {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Token ' + token },
+                    body: formData,
+                });
+                if (res.ok) {
+                    msgEl.className = 'message success';
+                    msgEl.textContent = 'Material uploaded. Students can view and download it.';
+                    msgEl.classList.remove('hidden');
+                    topicInput.value = '';
+                    descInput.value = '';
+                    fileInput.value = '';
+                    loadMaterials(cid);
+                } else {
+                    const data = await res.json().catch(function() { return {}; });
+                    msgEl.className = 'message error';
+                    msgEl.textContent = data.error || 'Upload failed.';
+                    msgEl.classList.remove('hidden');
+                }
+            });
+
+            loadMyCourses();
+        })();
+    </script>
+{% endblock %}

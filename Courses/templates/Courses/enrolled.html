@@ -1,0 +1,169 @@
+{% extends 'Accounts/base_dashboard.html' %}
+{% load static %}
+
+{% block title %}My Enrolments - EduStream{% endblock %}
+{% block current_nav %}my_enrolments{% endblock %}
+
+{% block extra_css %}
+    <link rel="stylesheet" href="{% static 'Courses/my_courses.css' %}">
+{% endblock %}
+
+{% block main_content %}
+    <section class="main-card">
+        <div class="courses-header">
+            <div>
+                <h2>My enrolments</h2>
+                <p>Courses you are enrolled in (accepted by the teacher).</p>
+            </div>
+            <span id="role_pill" class="role-pill">Student</span>
+        </div>
+
+        <div class="courses-toolbar">
+            <div class="filter-group courses-search-group">
+                <span class="filter-label">Search:</span>
+                <input type="text" id="course_search" class="course-search-input" placeholder="Course name or teacher name...">
+            </div>
+        </div>
+
+        <div id="enrolled_grid" class="courses-grid"></div>
+        <p id="empty_state" class="empty-state hidden">You are not enrolled in any courses yet. Apply from Browse courses.</p>
+    </section>
+
+    <div id="materials_modal" class="course-modal hidden">
+        <div class="course-modal-backdrop"></div>
+        <div class="course-modal-box course-modal-box--wide">
+            <h3 id="materials_modal_title" class="course-modal-title">Course materials</h3>
+            <div id="materials_modal_list" class="applicants-list"></div>
+            <div class="course-modal-actions">
+                <button type="button" id="materials_modal_close" class="btn-course btn-secondary">Close</button>
+            </div>
+        </div>
+    </div>
+{% endblock %}
+
+{% block extra_js %}
+    <script>
+        (function() {
+            const token = window.userToken;
+            if (!token || !window.isStudent) {
+                window.location.href = '/accounts/login/';
+                return;
+            }
+            const gridEl = document.getElementById('enrolled_grid');
+            const emptyEl = document.getElementById('empty_state');
+            const CATEGORY_LABELS = { 'CS': 'Computer Science', 'BUS': 'Business', 'ART': 'Art', 'LNG': 'Language' };
+
+            document.querySelectorAll('.nav-item--active').forEach(el => el.classList.remove('nav-item--active'));
+            const activeNav = document.querySelector('.nav-item[data-nav="my_enrolments"]');
+            if (activeNav) activeNav.classList.add('nav-item--active');
+
+            const courseSearchInput = document.getElementById('course_search');
+
+            async function loadEnrolled() {
+                let url = '/courses/api/enrolled/';
+                const search = (courseSearchInput && courseSearchInput.value || '').trim();
+                if (search) url += '?' + new URLSearchParams({ search: search }).toString();
+                const res = await fetch(url, {
+                    headers: { 'Authorization': 'Token ' + token },
+                });
+                gridEl.innerHTML = '';
+                if (!res.ok) {
+                    emptyEl.classList.remove('hidden');
+                    emptyEl.classList.add('error');
+                    emptyEl.textContent = 'Failed to load enrolments.';
+                    return;
+                }
+                emptyEl.classList.remove('error');
+                const data = await res.json();
+                if (!data.length) {
+                    emptyEl.classList.remove('hidden', 'error');
+                    return;
+                }
+                emptyEl.classList.add('hidden');
+                emptyEl.classList.remove('error');
+                data.forEach(function(item) {
+                    const course = item.course;
+                    const progress = item.progress || 'TAKING';
+                    const categoryLabel = CATEGORY_LABELS[course.category] || course.category;
+                    const desc = course.description && course.description.length > 140
+                        ? course.description.slice(0, 137) + '...'
+                        : (course.description || '');
+                    let statusLabel = 'Taking';
+                    let statusClass = 'student-status-taking';
+                    if (progress === 'PASSED') { statusLabel = 'Passed'; statusClass = 'student-status-passed'; }
+                    if (progress === 'BLOCKED') { statusLabel = 'Blocked'; statusClass = 'student-status-blocked'; }
+                    const card = document.createElement('article');
+                    card.className = 'course-card';
+                    card.innerHTML = `
+                        <div class="course-top-row">
+                            <h2 class="course-title">${course.title}</h2>
+                            <span class="course-category">${categoryLabel}</span>
+                        </div>
+                        <p class="course-description">${desc}</p>
+                        <p class="course-meta">Teacher: ${course.teacher_name || 'Unknown'} · <span class="student-status-pill ${statusClass}">${statusLabel}</span></p>
+                        <div class="course-card-actions">
+                            <button type="button" class="btn-course btn-primary btn-details" data-course-id="${course.id}" data-course-title="${(course.title || '').replace(/"/g, '&quot;')}">Details</button>
+                        </div>
+                    `;
+                    gridEl.appendChild(card);
+                });
+                gridEl.querySelectorAll('.btn-details').forEach(function(btn) {
+                    btn.addEventListener('click', function() {
+                        const courseId = parseInt(this.getAttribute('data-course-id'), 10);
+                        const title = this.getAttribute('data-course-title') || 'Course';
+                        document.getElementById('materials_modal_title').textContent = 'Materials: ' + title;
+                        loadMaterials(courseId);
+                        document.getElementById('materials_modal').classList.remove('hidden');
+                    });
+                });
+            }
+
+            async function loadMaterials(courseId) {
+                const listEl = document.getElementById('materials_modal_list');
+                listEl.innerHTML = '<p class="applicants-loading">Loading…</p>';
+                const res = await fetch('/courses/api/courses/' + courseId + '/materials/', {
+                    headers: { 'Authorization': 'Token ' + token },
+                });
+                if (!res.ok) {
+                    listEl.innerHTML = '<p class="applicants-error">Cannot load materials.</p>';
+                    return;
+                }
+                const materials = await res.json();
+                if (materials.length === 0) {
+                    listEl.innerHTML = '<p class="applicants-empty">No materials published yet.</p>';
+                    return;
+                }
+                function escapeHtml(s) {
+                    if (!s) return '';
+                    var div = document.createElement('div');
+                    div.textContent = s;
+                    return div.innerHTML;
+                }
+                listEl.innerHTML = materials.map(function(m) {
+                    const url = m.file_url || m.file || '#';
+                    const topic = m.title || 'Material';
+                    const desc = (m.description || '').trim();
+                    return '<div class="material-row material-row--modal"><div class="material-row-main"><span class="material-topic">' + escapeHtml(topic) + '</span>' +
+                        (desc ? '<p class="material-desc">' + escapeHtml(desc) + '</p>' : '') +
+                        '</div><a href="' + url + '" target="_blank" rel="noopener" class="btn-course btn-sm btn-primary">View</a></div>';
+                }).join('');
+            }
+            document.getElementById('materials_modal_close').addEventListener('click', function() {
+                document.getElementById('materials_modal').classList.add('hidden');
+            });
+            document.querySelector('#materials_modal .course-modal-backdrop').addEventListener('click', function() {
+                document.getElementById('materials_modal').classList.add('hidden');
+            });
+
+            loadEnrolled();
+            if (courseSearchInput) {
+                let searchTimeout;
+                courseSearchInput.addEventListener('input', function() {
+                    clearTimeout(searchTimeout);
+                    searchTimeout = setTimeout(loadEnrolled, 350);
+                });
+                courseSearchInput.addEventListener('keydown', function(e) { if (e.key === 'Enter') { clearTimeout(searchTimeout); loadEnrolled(); } });
+            }
+        })();
+    </script>
+{% endblock %}

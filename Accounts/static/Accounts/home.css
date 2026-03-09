@@ -1,0 +1,270 @@
+/* Home / Feed page styles (朋友圈 style) */
+
+.home-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 20px;
+    width: 90%;
+    max-width: none;
+    margin: 0 auto;
+}
+
+/* Create post card */
+.create-post-card {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e5e7eb;
+}
+
+.create-post-card h3 {
+    margin: 0 0 14px;
+    font-size: 1rem;
+    font-weight: 600;
+    color: #111827;
+}
+
+.create-post-textarea {
+    width: 95%;
+    min-height: 80px;
+    padding: 12px 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    font-size: 0.95rem;
+    resize: vertical;
+    margin-bottom: 12px;
+}
+
+.create-post-textarea:focus {
+    outline: none;
+    border-color: #6366f1;
+    box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
+.create-post-actions {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    flex-wrap: wrap;
+}
+
+.create-post-actions input[type="file"] {
+    display: none;
+}
+
+.create-post-actions .btn-upload {
+    padding: 8px 16px;
+    border-radius: 10px;
+    border: 1px solid #d1d5db;
+    background: #f9fafb;
+    font-size: 0.9rem;
+    cursor: pointer;
+    color: #4b5563;
+}
+
+.create-post-actions .btn-upload:hover {
+    background: #f3f4f6;
+}
+
+.create-post-preview {
+    margin-top: 10px;
+    max-width: 200px;
+}
+
+.create-post-preview img,
+.create-post-preview video {
+    max-width: 100%;
+    max-height: 150px;
+    border-radius: 8px;
+}
+
+/* Feed post card */
+.feed-post {
+    background: #fff;
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    border: 1px solid #e5e7eb;
+}
+
+.feed-post-header {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 18px;
+}
+
+.feed-post-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #e5e7eb;
+}
+
+.feed-post-meta {
+    flex: 1;
+}
+
+.feed-post-author {
+    font-weight: 600;
+    font-size: 0.95rem;
+    color: #111827;
+}
+
+.feed-post-time {
+    font-size: 0.8rem;
+    color: #9ca3af;
+}
+
+.feed-post-content {
+    padding: 0 18px 12px;
+    font-size: 0.95rem;
+    color: #374151;
+    line-height: 1.5;
+    white-space: pre-wrap;
+}
+
+.feed-post-media {
+    width: 100%;
+    max-height: 500px;
+    object-fit: contain;
+    background: #f9fafb;
+}
+
+.feed-post-media-wrap {
+    background: #000;
+}
+
+.feed-post-media-wrap video {
+    width: 100%;
+    max-height: 500px;
+}
+
+.feed-post-actions {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+    padding: 10px 18px;
+    border-top: 1px solid #f3f4f6;
+}
+
+.feed-post-actions button {
+    background: none;
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 0.9rem;
+    color: #6b7280;
+}
+
+.feed-post-actions button:hover {
+    color: #4f46e5;
+}
+
+.feed-post-actions button.btn-liked {
+    color: #dc2626;
+}
+
+.feed-post-actions .btn-like svg,
+.feed-post-actions .btn-comment svg {
+    width: 20px;
+    height: 20px;
+}
+
+.feed-post-stats {
+    padding: 0 18px 8px;
+    font-size: 0.85rem;
+    color: #6b7280;
+}
+
+.feed-post-comments {
+    padding: 12px 18px;
+    background: #f9fafb;
+    border-top: 1px solid #e5e7eb;
+}
+
+.feed-post-comments h4 {
+    margin: 0 0 10px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #374151;
+}
+
+.feed-comment-item {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.feed-comment-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    object-fit: cover;
+    background: #e5e7eb;
+    flex-shrink: 0;
+}
+
+.feed-comment-body {
+    flex: 1;
+}
+
+.feed-comment-author {
+    font-weight: 600;
+    font-size: 0.85rem;
+    color: #111827;
+}
+
+.feed-comment-content {
+    font-size: 0.9rem;
+    color: #4b5563;
+}
+
+.feed-comment-time {
+    font-size: 0.75rem;
+    color: #9ca3af;
+}
+
+.feed-add-comment {
+    display: flex;
+    gap: 10px;
+    margin-top: 12px;
+}
+
+.feed-add-comment input {
+    flex: 1;
+    padding: 10px 14px;
+    border: 1px solid #e5e7eb;
+    border-radius: 10px;
+    font-size: 0.9rem;
+}
+
+.feed-add-comment input:focus {
+    outline: none;
+    border-color: #6366f1;
+}
+
+.feed-add-comment button {
+    padding: 10px 18px;
+    background: linear-gradient(135deg, #4f46e5 0%, #6366f1 100%);
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.feed-add-comment button:hover {
+    opacity: 0.95;
+}
+
+.feed-loading,
+.feed-empty {
+    text-align: center;
+    padding: 40px 20px;
+    color: #6b7280;
+}

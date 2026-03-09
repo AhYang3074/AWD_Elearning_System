@@ -1,0 +1,348 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>{% block title %}Dashboard - EduStream{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'Accounts/style.css' %}">
+    <link rel="stylesheet" href="{% static 'Accounts/dashboard.css' %}">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="dashboard-shell">
+        <div class="dashboard-container" data-current-nav="{% block current_nav %}{% endblock %}">
+            <header class="dashboard-header">
+                <div class="header-text">
+                    <h1>Welcome back, <span id="display_name">User</span>!</h1>
+                    <p>Signed in as <strong id="display_role">Loading...</strong></p>
+                </div>
+            </header>
+
+            <div class="dashboard-body">
+                <nav class="dashboard-sidebar">
+                    <p class="sidebar-title">Navigation</p>
+
+                    <!-- 1. Common: Home (profile), then My courses (teacher only), then Inbox -->
+                    <div class="nav-group">
+                        <p class="sidebar-section-label">Common</p>
+                        <a href="/accounts/dashboard/" class="nav-item nav-secondary" data-nav="dashboard">
+                            <span class="label">Home</span>
+                            <span class="chevron">›</span>
+                        </a>
+                        <button class="nav-item nav-item-inbox" data-nav="chat" onclick="location.href='/chat/'">
+                            <span class="label">Inbox</span>
+                            <span id="inbox_unread_badge" class="inbox-unread-badge hidden">0</span>
+                            <span class="chevron">›</span>
+                        </button>
+                        <button type="button" class="nav-item" data-nav="notifications" id="btn_notifications">
+                            <span class="label">Notifications</span>
+                            <span id="notifications_badge" class="inbox-unread-badge hidden">0</span>
+                            <span class="chevron">›</span>
+                        </button>
+                    </div>
+
+                    <!-- 2. Teacher-only actions (My courses moved to Common) -->
+                    <div id="teacher_nav" class="nav-group hidden">
+                        <p class="sidebar-section-label">Teacher</p>
+
+                        <a href="/courses/my/" class="nav-item nav-secondary" data-nav="my_courses" id="common_nav_teacher" style="display:none;">
+                            <span class="label">My courses</span>
+                            <span id="mycourses_pending_badge" class="inbox-unread-badge hidden">0</span>
+                            <span class="chevron">›</span>
+                        </a>
+                        <button class="nav-item" data-nav="create_course" onclick="location.href='/courses/create/'">
+                            <span class="label">Create course</span>
+                            <span class="chevron">›</span>
+                        </button>
+                        <button class="nav-item nav-muted" data-nav="upload_materials" onclick="location.href='/courses/materials/upload/'">
+                            <span class="label">Upload materials</span>
+                            <span class="chevron">›</span>
+                        </button>
+                    </div>
+
+                    <!-- 3. Student-only: Browse courses, My enrolments -->
+                    <div id="student_nav" class="nav-group hidden">
+                        <p class="sidebar-section-label">Student</p>
+                        <a href="/courses/list/" class="nav-item nav-secondary" data-nav="browse_courses">
+                            <span class="label">Browse courses</span>
+                            <span class="chevron">›</span>
+                        </a>
+                        <button class="nav-item" data-nav="my_enrolments" onclick="location.href='/courses/enrolled/'">
+                            <span class="label">My enrolments</span>
+                            <span class="chevron">›</span>
+                        </button>
+                    </div>
+
+                    <!-- 4. Account: Profile, View API Data, Log out -->
+                    <div class="nav-group">
+                        <p class="sidebar-section-label">Account</p>
+                        <a href="/accounts/profile/" class="nav-item nav-secondary" data-nav="profile">
+                            <span class="label">Profile</span>
+                            <span class="chevron">›</span>
+                        </a>
+                        <button type="button" class="nav-item nav-muted" data-nav="view_api" id="btn_view_api_data">
+                            <span class="label">View API Data</span>
+                            <span class="chevron">›</span>
+                        </button>
+                        <button class="nav-item nav-muted logout-btn" data-nav="logout" onclick="logout()">
+                            <span class="label">Log out</span>
+                            <span class="chevron">›</span>
+                        </button>
+                    </div>
+                </nav>
+
+                <main class="dashboard-main">
+                    {% block main_content %}{% endblock %}
+                </main>
+            </div>
+        </div>
+    </div>
+
+    <!-- View API Data modal -->
+    <div id="api_data_modal" class="hidden">
+        <div class="course-modal-backdrop" id="api_data_modal_backdrop"></div>
+        <div class="course-modal-box">
+            <h3 class="course-modal-title" style="margin:0 0 12px;font-size:1.1rem;">View API Data</h3>
+            <div style="display:flex;gap:8px;margin-bottom:12px;">
+                <select id="api_data_select" class="category-select" style="flex:1;">
+                    <option value="/accounts/api/profile/">Profile</option>
+                    <option value="/courses/api/enrolled/" data-role="student">My Enrolments</option>
+                    <option value="/courses/api/list/" data-role="student">Browse Courses</option>
+                    <option value="/courses/api/my/" data-role="teacher">My Courses</option>
+                </select>
+                <button type="button" id="api_data_load_btn" class="btn-course btn-primary">Load</button>
+            </div>
+            <pre id="api_data_output" style="flex:1;overflow:auto;background:#1e293b;color:#e2e8f0;padding:12px;border-radius:8px;font-size:0.85rem;min-height:200px;margin:0;">Click Load to fetch API data.</pre>
+            <div class="course-modal-actions" style="margin-top:12px;">
+                <button type="button" id="api_data_modal_close" class="btn-course btn-secondary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notifications modal -->
+    <div id="notifications_modal" class="hidden">
+        <div class="course-modal-backdrop" id="notifications_modal_backdrop"></div>
+        <div class="course-modal-box" style="max-height:70vh;">
+            <h3 class="course-modal-title" style="margin:0 0 12px;">Notifications</h3>
+            <div id="notifications_list" style="max-height:400px;overflow-y:auto;margin-bottom:12px;"></div>
+            <div class="course-modal-actions">
+                <button type="button" id="notifications_mark_all" class="btn-course btn-secondary">Mark all read</button>
+                <button type="button" id="notifications_modal_close" class="btn-course btn-primary">Close</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Shared auth + nav logic
+        (function() {
+            const token = localStorage.getItem('user_token');
+            const isTeacher = localStorage.getItem('is_teacher') === 'true';
+            const isStudent = localStorage.getItem('is_student') === 'true';
+            const realName = localStorage.getItem('real_name');
+
+            if (!token) {
+                alert('Please sign in first.');
+                window.location.href = '/accounts/login/';
+                return;
+            }
+
+            const containerEl = document.querySelector('.dashboard-container');
+            const activeKey = containerEl ? containerEl.getAttribute('data-current-nav') : null;
+            const nameEl = document.getElementById('display_name');
+            const roleEl = document.getElementById('display_role');
+
+            if (nameEl) {
+                nameEl.innerText = realName || 'User';
+            }
+
+            if (isTeacher) {
+                roleEl.innerText = 'Teacher';
+                const teacherNav = document.getElementById('teacher_nav');
+                if (teacherNav) teacherNav.classList.remove('hidden');
+                const commonTeacher = document.getElementById('common_nav_teacher');
+                if (commonTeacher) commonTeacher.style.display = '';
+            } else if (isStudent) {
+                roleEl.innerText = 'Student';
+                const studentNav = document.getElementById('student_nav');
+                if (studentNav) studentNav.classList.remove('hidden');
+            } else {
+                roleEl.innerText = 'User';
+            }
+
+            // Expose for child scripts
+            window.userToken = token;
+            window.isTeacher = isTeacher;
+            window.isStudent = isStudent;
+
+            if (!localStorage.getItem('user_id')) {
+                fetch('/accounts/api/profile/', { headers: { 'Authorization': 'Token ' + token } })
+                    .then(function(r) { return r.ok ? r.json() : null; })
+                    .then(function(d) { if (d && d.id) localStorage.setItem('user_id', d.id); });
+            }
+
+            // Highlight active nav item if specified
+            if (activeKey) {
+                const activeNav = document.querySelector('.nav-item[data-nav=\"' + activeKey + '\"]');
+                if (activeNav) {
+                    activeNav.classList.add('nav-item--active');
+                }
+            }
+
+            // Unread badge on Inbox (red, total across all chats)
+            function refreshInboxBadge() {
+                if (!token) return;
+                fetch('/chat/api/unread-count/', { headers: { 'Authorization': 'Token ' + token } })
+                    .then(function(r) { return r.ok ? r.json() : null; })
+                    .then(function(data) {
+                        const badge = document.getElementById('inbox_unread_badge');
+                        if (!badge) return;
+                        if (data && data.count > 0) {
+                            badge.textContent = data.count > 99 ? '99+' : data.count;
+                            badge.classList.remove('hidden');
+                        } else {
+                            badge.classList.add('hidden');
+                        }
+                    })
+                    .catch(function() {});
+            }
+            window.refreshInboxBadge = refreshInboxBadge;
+
+            // Pending applicants badge on My courses (teacher only)
+            function refreshMyCoursesBadge() {
+                if (!token || !isTeacher) return;
+                fetch('/courses/api/pending-applicants-count/', { headers: { 'Authorization': 'Token ' + token } })
+                    .then(function(r) { return r.ok ? r.json() : null; })
+                    .then(function(data) {
+                        const badge = document.getElementById('mycourses_pending_badge');
+                        if (!badge) return;
+                        if (data && data.count > 0) {
+                            badge.textContent = data.count > 99 ? '99+' : data.count;
+                            badge.classList.remove('hidden');
+                        } else {
+                            badge.classList.add('hidden');
+                        }
+                    })
+                    .catch(function() {});
+            }
+            window.refreshMyCoursesBadge = refreshMyCoursesBadge;
+
+            refreshInboxBadge();
+            refreshMyCoursesBadge();
+            setInterval(refreshInboxBadge, 30000);
+            setInterval(refreshMyCoursesBadge, 30000);
+
+            // View API Data modal
+            const apiDataModal = document.getElementById('api_data_modal');
+            const apiDataSelect = document.getElementById('api_data_select');
+            const apiDataLoadBtn = document.getElementById('api_data_load_btn');
+            const apiDataOutput = document.getElementById('api_data_output');
+            const apiDataModalClose = document.getElementById('api_data_modal_close');
+            const apiDataModalBackdrop = document.getElementById('api_data_modal_backdrop');
+
+            function filterApiOptions() {
+                Array.from(apiDataSelect.options).forEach(function(opt) {
+                    const role = opt.getAttribute('data-role');
+                    if (!role) { opt.style.display = ''; return; }
+                    opt.style.display = (role === 'teacher' && isTeacher) || (role === 'student' && isStudent) ? '' : 'none';
+                });
+            }
+            filterApiOptions();
+
+            document.getElementById('btn_view_api_data').addEventListener('click', function() {
+                apiDataModal.classList.remove('hidden');
+            });
+            apiDataModalClose.addEventListener('click', function() {
+                apiDataModal.classList.add('hidden');
+            });
+            apiDataModalBackdrop.addEventListener('click', function() {
+                apiDataModal.classList.add('hidden');
+            });
+            apiDataLoadBtn.addEventListener('click', async function() {
+                const url = apiDataSelect.value;
+                apiDataOutput.textContent = 'Loading...';
+                try {
+                    const res = await fetch(url, { headers: { 'Authorization': 'Token ' + token } });
+                    const data = await res.json().catch(function() { return { error: 'Invalid JSON' }; });
+                    apiDataOutput.textContent = JSON.stringify(data, null, 2);
+                } catch (e) {
+                    apiDataOutput.textContent = 'Error: ' + e.message;
+                }
+            });
+
+            // Notifications
+            const notificationsModal = document.getElementById('notifications_modal');
+            const notificationsList = document.getElementById('notifications_list');
+            const notificationsBadge = document.getElementById('notifications_badge');
+            function refreshNotifications() {
+                if (!token) return;
+                fetch('/accounts/api/notifications/', { headers: { 'Authorization': 'Token ' + token } })
+                    .then(function(r) { return r.ok ? r.json() : []; })
+                    .then(function(list) {
+                        const unread = list.filter(function(n) { return !n.read; }).length;
+                        if (notificationsBadge) {
+                            if (unread > 0) {
+                                notificationsBadge.textContent = unread > 99 ? '99+' : unread;
+                                notificationsBadge.classList.remove('hidden');
+                            } else {
+                                notificationsBadge.classList.add('hidden');
+                            }
+                        }
+                        if (notificationsList) {
+                            if (list.length === 0) {
+                                notificationsList.innerHTML = '<p style="color:#6b7280;padding:20px;">No notifications yet.</p>';
+                            } else {
+                                notificationsList.innerHTML = list.map(function(n) {
+                                    const cls = n.read ? 'notification-item' : 'notification-item notification-unread';
+                                    const time = new Date(n.created_at).toLocaleString();
+                                    return '<div class="' + cls + '" data-id="' + n.id + '" data-link="' + (n.link || '') + '"><strong>' + (n.title || '') + '</strong><p>' + (n.message || '') + '</p><span class="notification-time">' + time + '</span></div>';
+                                }).join('');
+                                notificationsList.querySelectorAll('.notification-item').forEach(function(el) {
+                                    el.addEventListener('click', function() {
+                                        const link = this.getAttribute('data-link');
+                                        if (link) {
+                                            fetch('/accounts/api/notifications/', {
+                                                method: 'PATCH',
+                                                headers: { 'Authorization': 'Token ' + token, 'Content-Type': 'application/json' },
+                                                body: JSON.stringify({ id: parseInt(this.getAttribute('data-id'), 10) })
+                                            }).then(function() { refreshNotifications(); });
+                                            window.location.href = link;
+                                        }
+                                    });
+                                });
+                            }
+                        }
+                    })
+                    .catch(function() {});
+            }
+            window.refreshNotifications = refreshNotifications;
+            document.getElementById('btn_notifications').addEventListener('click', function() {
+                notificationsModal.classList.remove('hidden');
+                refreshNotifications();
+            });
+            document.getElementById('notifications_modal_close').addEventListener('click', function() {
+                notificationsModal.classList.add('hidden');
+            });
+            document.getElementById('notifications_modal_backdrop').addEventListener('click', function() {
+                notificationsModal.classList.add('hidden');
+            });
+            document.getElementById('notifications_mark_all').addEventListener('click', function() {
+                fetch('/accounts/api/notifications/', {
+                    method: 'PATCH',
+                    headers: { 'Authorization': 'Token ' + token, 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ mark_all_read: true })
+                }).then(function() { refreshNotifications(); });
+            });
+            refreshNotifications();
+            setInterval(refreshNotifications, 60000);
+        })();
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = '/accounts/login/';
+        }
+    </script>
+
+    {% block extra_js %}{% endblock %}
+</body>
+</html>
+
